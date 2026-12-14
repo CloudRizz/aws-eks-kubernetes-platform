@@ -1,0 +1,44 @@
+# Terraform local configuration and state
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.plan
+*.tfvars
+*.tfvars.json
+backend.hcl
+crash.log
+crash.*.log
+.terraformrc
+terraform.rc
+
+# Kubernetes credentials and secrets
+kubeconfig
+*.kubeconfig
+**/secret.yaml
+**/secrets.yaml
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Application dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Local development
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*.log
