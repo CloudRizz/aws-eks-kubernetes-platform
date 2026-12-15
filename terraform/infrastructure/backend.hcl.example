@@ -1,0 +1,2 @@
+bucket = "eks-platform-tfstate-ACCOUNT_ID"
+region = "eu-west-2"
