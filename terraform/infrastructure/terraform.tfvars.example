@@ -1,0 +1,24 @@
+# Project configuration
+aws_region   = "eu-west-2"
+project_name = "eks-platform"
+environment  = "dev"
+owner        = "CloudRizz"
+
+# VPC configuration
+vpc_config = {
+  cidr               = "10.30.0.0/16"
+  availability_zones = ["eu-west-2a", "eu-west-2b"]
+  enable_nat_gateway = true
+  single_nat_gateway = true
+}
+
+# EKS configuration
+eks_config = {
+  kubernetes_version  = "1.36"
+  instance_types      = ["t3.medium"]
+  min_size            = 2
+  max_size            = 3
+  desired_size        = 2
+  disk_size           = 30
+  public_access_cidrs = ["YOUR_PUBLIC_IP/32"]
+}
