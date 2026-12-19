@@ -1,0 +1,5 @@
+# Platform configuration
+aws_region   = "eu-west-2"
+project_name = "eks-platform"
+environment  = "dev"
+owner        = "CloudRizz"

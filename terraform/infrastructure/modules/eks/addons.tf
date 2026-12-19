@@ -5,6 +5,15 @@ locals {
     vpc-cni = {
       before_compute = true
       addon_version  = "v1.23.3-eksbuild.2"
+
+      # Enable Kubernetes network policy enforcement
+      configuration_values = jsonencode({
+        enableNetworkPolicy = "true"
+
+        env = {
+          NETWORK_POLICY_ENFORCING_MODE = "standard"
+        }
+      })
     }
 
     # Provide internal Kubernetes DNS
