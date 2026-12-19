@@ -1,0 +1,50 @@
+# Run two controller replicas
+replicaCount: 2
+
+# Pin the controller image to an immutable digest
+image:
+  repository: public.ecr.aws/eks/aws-load-balancer-controller
+  tag: "v3.7.1@sha256:3b1fefd03bd43924976913851073826f690c80c78d9a03f2ee4b605bb6c8bcc4"
+  pullPolicy: Always
+
+# Apply pod-level security controls
+podSecurityContext:
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+# Restrict container privileges
+securityContext:
+  runAsUser: 65532
+  runAsNonRoot: true
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Create the service account associated with Pod Identity
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+
+# Enable automatic NLB controller selection
+enableServiceMutatorWebhook: true
+
+# Avoid making ALB the default ingress class
+ingressClassConfig:
+  default: false
+
+# Disable unused AWS security integrations
+enableShield: false
+enableWaf: false
+enableWafv2: false
+
+# Define controller resource requirements
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
