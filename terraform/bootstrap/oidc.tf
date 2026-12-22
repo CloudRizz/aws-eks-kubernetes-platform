@@ -28,7 +28,11 @@ data "aws_iam_policy_document" "github_plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:ref:refs/heads/main"]
+
+      values = [
+        "repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:ref:refs/heads/main",
+        "repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:environment:terraform-plan"
+      ]
     }
   }
 }
