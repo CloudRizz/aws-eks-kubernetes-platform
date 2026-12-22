@@ -23,6 +23,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
+    env:
+      LAYER: ${{ matrix.layer }}
+
+    concurrency:
+      group: terraform-checks-${{ github.ref }}-${{ matrix.layer }}
+      cancel-in-progress: true
+
     strategy:
       fail-fast: false
       matrix:
@@ -44,13 +51,13 @@ jobs:
           terraform_wrapper: false
 
       - name: Check formatting
-        run: terraform -chdir=terraform/${{ matrix.layer }} fmt -check -recursive
+        run: terraform -chdir="terraform/$LAYER" fmt -check -recursive
 
       - name: Initialise Terraform
-        run: terraform -chdir=terraform/${{ matrix.layer }} init -backend=false -lockfile=readonly
+        run: terraform -chdir="terraform/$LAYER" init -backend=false -lockfile=readonly
 
       - name: Validate Terraform
-        run: terraform -chdir=terraform/${{ matrix.layer }} validate
+        run: terraform -chdir="terraform/$LAYER" validate
 
       - name: Install Checkov
         run: |
@@ -58,8 +65,6 @@ jobs:
           "$RUNNER_TEMP/checkov/bin/pip" install "checkov==$CHECKOV_VERSION"
 
       - name: Scan Terraform
-        env:
-          LAYER: ${{ matrix.layer }}
         run: |
           ARGS=(
             -d "terraform/$LAYER"
@@ -85,9 +90,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
+    environment: terraform-plan
+
     permissions:
       contents: read
-      id-token: write
+      id-token: write # Required for AWS OIDC authentication
 
     concurrency:
       group: terraform-infrastructure-plan
@@ -162,7 +169,7 @@ jobs:
               ;;
           esac
 
-    # Validate manual deployment approval
+  # Validate manual deployment approval
   deployment-approval:
     name: Deployment approval test
     needs: terraform-plan
@@ -173,6 +180,10 @@ jobs:
     permissions: {}
 
     environment: terraform-apply
+
+    concurrency:
+      group: terraform-deployment-approval
+      cancel-in-progress: false
 
     steps:
       - name: Confirm deployment approval
