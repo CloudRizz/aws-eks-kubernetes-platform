@@ -169,6 +169,26 @@ independently tested.
 | Browser returned NXDOMAIN | Verified public DNS and HTTPS independently, then resolved the client-side issue using alternative DNS resolution. |
 | ECR repository deletion failed | Removed remaining untagged image manifests by digest while retaining `force_delete = false`. |
 
+## EKS-07: Terraform CI/CD
+
+- GitHub OIDC authentication without stored AWS access keys.
+- Dedicated infrastructure planning role with scoped permissions.
+- Automated Terraform formatting, validation and Checkov scanning.
+- Resource-specific Checkov baseline for seven existing bootstrap findings.
+- Protected main branch with mandatory CI checks.
+- Manual deployment approval restricted to main.
+
+### Validation
+
+- Deliberately invalid Terraform configuration rejected by CI.
+- Successful infrastructure plan reporting 60 proposed resources.
+- Deployment approval gate tested successfully without provisioning resources.
+- Gitleaks scanned 16 historical commits with no leaks detected.
+
+Terraform apply and destroy remain manual to control costs and
+avoid unintended infrastructure changes. Automated deployment
+approval was validated separately without granting AWS write access.
+
 ## Teardown and Cost Management
 
 Application Ingress resources were removed while ExternalDNS was
