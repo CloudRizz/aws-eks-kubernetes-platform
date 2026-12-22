@@ -2,3 +2,9 @@
 data "aws_eks_cluster" "current" {
   name = local.cluster_name
 }
+
+# Retrieve the existing delegated hosted zone
+data "aws_route53_zone" "platform" {
+  name         = var.domain_name
+  private_zone = false
+}

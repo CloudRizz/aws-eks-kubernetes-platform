@@ -1,0 +1,67 @@
+# Run a single ExternalDNS controller
+replicaCount: 1
+
+# Pin the controller image
+image:
+  repository: registry.k8s.io/external-dns/external-dns
+  tag: "v0.24.0@sha256:a80a146d2540fa138565e404f0625157271071a06093021f27ae19d8316d10f9"
+  pullPolicy: Always
+
+# Configure AWS as the DNS provider
+provider:
+  name: aws
+
+# Match the EKS Pod Identity association
+serviceAccount:
+  create: true
+  name: external-dns
+
+# Watch Kubernetes Ingress resources
+sources:
+  - ingress
+
+# Manage IPv4 DNS records only
+managedRecordTypes:
+  - A
+
+# Synchronise DNS records with Kubernetes resources
+policy: sync
+
+# Track DNS record ownership
+registry: txt
+
+# Reconcile DNS records every minute
+interval: 1m
+triggerLoopOnEvent: true
+
+# Configure pod security
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+
+# Restrict container privileges
+securityContext:
+  privileged: false
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  capabilities:
+    drop:
+      - ALL
+
+# Define controller resource requirements
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+# Configure controller logging
+logLevel: info
+logFormat: json
