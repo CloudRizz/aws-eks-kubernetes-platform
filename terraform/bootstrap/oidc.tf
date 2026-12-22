@@ -8,7 +8,7 @@ resource "aws_iam_openid_connect_provider" "github" {
   }
 }
 
-# Restrict GitHub authentication to the main branch
+# Restrict GitHub authentication to the protected planning environment
 data "aws_iam_policy_document" "github_plan_trust" {
   statement {
     effect  = "Allow"
@@ -28,11 +28,7 @@ data "aws_iam_policy_document" "github_plan_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-
-      values = [
-        "repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:ref:refs/heads/main",
-        "repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:environment:terraform-plan"
-      ]
+      values   = ["repo:CloudRizz@154384774/aws-eks-kubernetes-platform@1422312909:environment:terraform-plan"]
     }
   }
 }
