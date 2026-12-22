@@ -161,3 +161,21 @@ jobs:
               exit 1
               ;;
           esac
+
+    # Validate manual deployment approval
+  deployment-approval:
+    name: Deployment approval test
+    needs: terraform-plan
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions: {}
+
+    environment: terraform-apply
+
+    steps:
+      - name: Confirm deployment approval
+        run: |
+          echo "Deployment approval successful."
+          echo "No AWS resources were provisioned."
