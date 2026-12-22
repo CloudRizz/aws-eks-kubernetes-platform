@@ -1,0 +1,163 @@
+name: Terraform CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TERRAFORM_VERSION: "1.17.3"
+  CHECKOV_VERSION: "3.3.19"
+
+jobs:
+  # Validate each Terraform deployment layer
+  terraform-checks:
+    name: Terraform checks (${{ matrix.layer }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    strategy:
+      fail-fast: false
+      matrix:
+        layer:
+          - bootstrap
+          - infrastructure
+          - platform
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: terraform -chdir=terraform/${{ matrix.layer }} fmt -check -recursive
+
+      - name: Initialise Terraform
+        run: terraform -chdir=terraform/${{ matrix.layer }} init -backend=false -lockfile=readonly
+
+      - name: Validate Terraform
+        run: terraform -chdir=terraform/${{ matrix.layer }} validate
+
+      - name: Install Checkov
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checkov"
+          "$RUNNER_TEMP/checkov/bin/pip" install "checkov==$CHECKOV_VERSION"
+
+      - name: Scan Terraform
+        env:
+          LAYER: ${{ matrix.layer }}
+        run: |
+          ARGS=(
+            -d "terraform/$LAYER"
+            --framework terraform
+            --compact
+            --quiet
+          )
+
+          if [[ "$LAYER" == "bootstrap" ]]; then
+            ARGS+=(
+              --baseline terraform/bootstrap/.checkov.baseline
+              --output-baseline-as-skipped
+            )
+          fi
+
+          "$RUNNER_TEMP/checkov/bin/checkov" "${ARGS[@]}"
+
+  # Generate an advisory infrastructure plan from main
+  terraform-plan:
+    name: Terraform infrastructure plan
+    needs: terraform-checks
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    permissions:
+      contents: read
+      id-token: write
+
+    concurrency:
+      group: terraform-infrastructure-plan
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+
+      - name: Authenticate to AWS
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: terraform-plan
+          mask-aws-account-id: true
+
+      - name: Initialise remote backend
+        env:
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+        run: |
+          terraform -chdir=terraform/infrastructure init \
+            -lockfile=readonly \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="region=$AWS_REGION"
+
+      - name: Generate infrastructure plan
+        env:
+          TF_INFRASTRUCTURE_TFVARS: ${{ secrets.TF_INFRASTRUCTURE_TFVARS }}
+        run: |
+          umask 077
+
+          VAR_FILE="$RUNNER_TEMP/infrastructure.tfvars"
+          PLAN_FILE="$RUNNER_TEMP/infrastructure.tfplan"
+          PLAN_LOG="$RUNNER_TEMP/infrastructure-plan.log"
+
+          trap 'rm -f "$VAR_FILE" "$PLAN_FILE" "$PLAN_LOG"' EXIT
+
+          test -n "$TF_INFRASTRUCTURE_TFVARS"
+          printf '%s\n' "$TF_INFRASTRUCTURE_TFVARS" > "$VAR_FILE"
+
+          EXIT_CODE=0
+
+          terraform -chdir=terraform/infrastructure plan \
+            -var-file="$VAR_FILE" \
+            -lock-timeout=120s \
+            -detailed-exitcode \
+            -no-color \
+            -out="$PLAN_FILE" > "$PLAN_LOG" 2>&1 || EXIT_CODE=$?
+
+          case "$EXIT_CODE" in
+            0)
+              echo "Terraform plan successful: no changes." | tee -a "$GITHUB_STEP_SUMMARY"
+              ;;
+            2)
+              echo "Terraform plan successful: changes detected." | tee -a "$GITHUB_STEP_SUMMARY"
+              grep -E '^Plan: [0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy\.' \
+                "$PLAN_LOG" | tee -a "$GITHUB_STEP_SUMMARY" || true
+              ;;
+            *)
+              echo "::error::Terraform planning failed. Reproduce locally to inspect detailed diagnostics."
+              exit 1
+              ;;
+          esac
