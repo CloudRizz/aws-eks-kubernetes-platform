@@ -57,3 +57,15 @@ output "name_servers" {
   description = "Authoritative nameservers for the child hosted zone"
   value       = aws_route53_zone.labs.name_servers
 }
+
+# GitHub Actions OIDC provider ARN
+output "github_oidc_provider_arn" {
+  description = "ARN of the GitHub Actions OIDC provider"
+  value       = aws_iam_openid_connect_provider.github.arn
+}
+
+# GitHub Terraform plan role ARN
+output "github_terraform_plan_role_arn" {
+  description = "IAM role assumed by GitHub Actions for Terraform planning"
+  value       = aws_iam_role.github_terraform_plan.arn
+}
