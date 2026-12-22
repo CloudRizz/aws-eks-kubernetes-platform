@@ -15,3 +15,15 @@ variable "cluster_arn" {
   description = "ARN of the EKS cluster"
   type        = string
 }
+
+# Delegated hosted zone accessible to DNS controllers
+variable "hosted_zone_id" {
+  description = "Route 53 hosted zone ID for application DNS"
+  type        = string
+}
+
+# Allowed DNS domain
+variable "domain_name" {
+  description = "DNS domain accessible to platform controllers"
+  type        = string
+}

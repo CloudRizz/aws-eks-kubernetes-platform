@@ -1,3 +1,6 @@
+# Retrieve the current AWS partition
+data "aws_partition" "current" {}
+
 # Define scoped Pod Identity trust policies
 data "aws_iam_policy_document" "pod_identity_assume_role" {
   for_each = local.controllers

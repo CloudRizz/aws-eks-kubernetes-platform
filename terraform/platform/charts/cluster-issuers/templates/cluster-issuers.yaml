@@ -1,0 +1,23 @@
+{{- $email := required "ACME email is required" .Values.email -}}
+{{- $domain := required "DNS domain is required" .Values.domainName -}}
+{{- $zone := required "Hosted zone ID is required" .Values.hostedZoneId -}}
+{{- range $name, $server := .Values.issuers }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $name }}
+spec:
+  acme:
+    email: {{ $email | quote }}
+    server: {{ $server | quote }}
+    privateKeySecretRef:
+      name: {{ printf "%s-account-key" $name }}
+    solvers:
+      - selector:
+          dnsZones:
+            - {{ $domain | quote }}
+        dns01:
+          route53:
+            hostedZoneID: {{ $zone | quote }}
+{{- end }}

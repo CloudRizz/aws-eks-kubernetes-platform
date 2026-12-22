@@ -21,3 +21,15 @@ variable "owner" {
   description = "Owner of the platform resources"
   type        = string
 }
+
+# Delegated application DNS zone
+variable "domain_name" {
+  description = "Public hosted zone used by platform controllers"
+  type        = string
+}
+
+# Contact email for Let's Encrypt account registration
+variable "acme_email" {
+  description = "Email address for ACME account registration"
+  type        = string
+}
