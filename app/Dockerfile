@@ -4,11 +4,11 @@ FROM nginx/nginx-unprivileged:stable-alpine@sha256:4d4a6da0f8f556d28219a23cf9560
 # Temporarily elevate privileges to patch vulnerable packages
 USER root
 
-# Remediate CVE-2026-140044
+# Remediate known BusyBox vulnerabilities
 RUN apk add --no-cache \
-    busybox=1.37.0-r32 \
-    busybox-binsh=1.37.0-r32 \
-    ssl_client=1.37.0-r32
+    busybox=1.37.0-r35 \
+    busybox-binsh=1.37.0-r35 \
+    ssl_client=1.37.0-r35
 
 # Copy application files and licence
 COPY index.html favicon.ico LICENSE.txt /usr/share/nginx/html/
