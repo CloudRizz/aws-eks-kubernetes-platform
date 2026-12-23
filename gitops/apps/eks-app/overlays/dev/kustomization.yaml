@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: eks-app
+
+resources:
+  - ../../base
+
+images:
+  - name: eks-platform-app
+    newName: 241533134898.dkr.ecr.eu-west-2.amazonaws.com/eks-platform-dev-app
+    digest: sha256:a83c0dec32dffb508a56f319b484453d7286451cf4ee9a109923f091a8dff72d

@@ -17,6 +17,7 @@ concurrency:
 env:
   IMAGE_NAME: eks-platform-app:ci
   ZIZMOR_VERSION: "1.33.1"
+  GITOPS_OVERLAY: gitops/apps/eks-app/overlays/dev
 
 jobs:
   # Build and validate the application container
@@ -59,11 +60,20 @@ jobs:
             --persona=auditor \
             .github/workflows/
 
+      - name: Validate GitOps manifests
+        run: |
+          kubectl kustomize "$GITOPS_OVERLAY" \
+            > "$RUNNER_TEMP/eks-app-manifests.yaml"
+
+          grep -E '@sha256:[a-f0-9]{64}$' \
+            "$RUNNER_TEMP/eks-app-manifests.yaml"
+
       - name: Build application image
         run: |
           docker build \
             --pull \
             --no-cache \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --tag "$IMAGE_NAME" \
             --file app/Dockerfile \
             app/
@@ -276,3 +286,101 @@ jobs:
           echo "- Image tag: $IMAGE_TAG" >> "$GITHUB_STEP_SUMMARY"
           echo "- Image digest: $IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
           echo "- Publishing successful" >> "$GITHUB_STEP_SUMMARY"
+    # Update GitOps configuration after successful image publishing
+  gitops-update:
+    name: Update GitOps image
+    needs: ecr-publish
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: write # Required to push the GitOps update branch
+      pull-requests: write # Required to create the GitOps pull request
+
+    concurrency:
+      group: gitops-image-update
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Update immutable image digest
+        id: update-digest
+        shell: bash
+        env:
+          IMAGE_DIGEST: ${{ needs.ecr-publish.outputs.image_digest }}
+        run: |
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+          OVERLAY_FILE="$GITOPS_OVERLAY/kustomization.yaml"
+
+          DIGEST_COUNT=$(grep -Ec \
+            '^[[:space:]]+digest:[[:space:]]+sha256:[a-f0-9]{64}$' \
+            "$OVERLAY_FILE" || true)
+
+          test "$DIGEST_COUNT" = "1"
+
+          sed -i -E \
+            "s/^([[:space:]]+digest:[[:space:]]+)sha256:[a-f0-9]{64}$/\1$IMAGE_DIGEST/" \
+            "$OVERLAY_FILE"
+
+          kubectl kustomize "$GITOPS_OVERLAY" \
+            > "$RUNNER_TEMP/gitops-manifests.yaml"
+
+          grep -F "@$IMAGE_DIGEST" \
+            "$RUNNER_TEMP/gitops-manifests.yaml"
+
+          git diff --check
+
+          if git diff --quiet -- "$OVERLAY_FILE"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "GitOps image digest is already current."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitOps pull request
+        if: steps.update-digest.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_DIGEST: ${{ needs.ecr-publish.outputs.image_digest }}
+          IMAGE_TAG: ${{ needs.ecr-publish.outputs.image_tag }}
+        run: |
+          BRANCH_NAME="gitops/image-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git switch -c "$BRANCH_NAME"
+
+          git add "$GITOPS_OVERLAY/kustomization.yaml"
+
+          git diff --cached --check
+
+          git commit -m "chore(gitops): update application image digest"
+
+          gh auth setup-git --hostname github.com
+
+          git push -u origin "$BRANCH_NAME"
+
+          PR_URL=$(gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "chore(gitops): update application image digest" \
+            --body "Automated GitOps update following successful security validation and ECR publishing.
+
+          Image tag: $IMAGE_TAG
+
+          Image digest: $IMAGE_DIGEST
+
+          Source commit: $GITHUB_SHA")
+
+          echo "## GitOps update" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Image digest: $IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Pull request: $PR_URL" >> "$GITHUB_STEP_SUMMARY"
