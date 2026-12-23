@@ -85,7 +85,7 @@ jobs:
 
           echo "Image configured to run as UID $IMAGE_USER"
 
-        
+
       - name: Test application runtime
         run: |
           trap 'docker rm -f eks-app-test >/dev/null 2>&1 || true' EXIT
