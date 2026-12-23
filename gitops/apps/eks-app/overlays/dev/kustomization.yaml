@@ -9,4 +9,4 @@ resources:
 images:
   - name: eks-platform-app
     newName: 241533134898.dkr.ecr.eu-west-2.amazonaws.com/eks-platform-dev-app
-    digest: sha256:a83c0dec32dffb508a56f319b484453d7286451cf4ee9a109923f091a8dff72d
+    digest: sha256:d74cbb3123a00a1217efdb51fe5b86116b5d62c50f04bda39821101f158e13b3
