@@ -1,0 +1,125 @@
+name: Container CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE_NAME: eks-platform-app:ci
+  ZIZMOR_VERSION: "1.33.1"
+
+jobs:
+  # Build and validate the application container
+  container-security:
+    name: Container security and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan Git history with Gitleaks
+        run: |
+          docker run --rm \
+            --network none \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/repo,readonly" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git --redact=100 --log-opts="--all" /repo
+
+      - name: Install Zizmor
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zizmor"
+          "$RUNNER_TEMP/zizmor/bin/pip" install "zizmor==$ZIZMOR_VERSION"
+
+      - name: Audit GitHub Actions workflows
+        run: |
+          "$RUNNER_TEMP/zizmor/bin/zizmor" \
+            --offline \
+            --persona=auditor \
+            .github/workflows/
+
+      - name: Build application image
+        run: |
+          docker build \
+            --pull \
+            --no-cache \
+            --tag "$IMAGE_NAME" \
+            --file app/Dockerfile \
+            app/
+
+      - name: Scan container image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: ${{ env.IMAGE_NAME }}
+          format: table
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: "false"
+          exit-code: "1"
+          cache: "false"
+
+      - name: Validate non-root image configuration
+        run: |
+          IMAGE_USER=$(docker image inspect "$IMAGE_NAME" \
+            --format '{{.Config.User}}')
+
+          test "$IMAGE_USER" = "101"
+
+          echo "Image configured to run as UID $IMAGE_USER"
+
+
+      - name: Test application runtime
+        run: |
+          trap 'docker rm -f eks-app-test >/dev/null 2>&1 || true' EXIT
+
+          docker run --detach \
+            --name eks-app-test \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --publish 127.0.0.1:18080:8080 \
+            "$IMAGE_NAME"
+
+          if ! curl --fail \
+            --silent \
+            --show-error \
+            --retry 10 \
+            --retry-all-errors \
+            --retry-delay 1 \
+            --retry-max-time 30 \
+            --max-time 5 \
+            http://127.0.0.1:18080/ \
+            --output /dev/null; then
+            docker logs eks-app-test
+            exit 1
+          fi
+
+          test "$(docker exec eks-app-test id -u)" = "101"
+
+          echo "Application runtime validation successful."
+      - name: Record validation result
+        run: |
+          echo "## Container security validation" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Gitleaks: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Zizmor: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Docker build: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Trivy HIGH/CRITICAL scan: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Non-root execution: Passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- HTTP connectivity: Passed" >> "$GITHUB_STEP_SUMMARY"
