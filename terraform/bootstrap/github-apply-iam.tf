@@ -106,6 +106,16 @@ data "aws_iam_policy_document" "github_apply_iam" {
     }
   }
 
+  # Allow EKS to verify its node group service-linked role
+  statement {
+    sid     = "ReadEKSNodegroupServiceLinkedRole"
+    actions = ["iam:GetRole"]
+
+    resources = [
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup"
+    ]
+  }
+
   # Allow required AWS service-linked roles
   statement {
     sid     = "CreateServiceLinkedRoles"
