@@ -1,4 +1,4 @@
-name: Container CI/CD
+name: "CI/CD | Application Security & Image Release"
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ env:
 jobs:
   # Build and validate the application container
   container-security:
-    name: Container security and build
+    name: "Build, Scan & Test Container (Gitleaks, Zizmor, Trivy)"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -172,7 +172,7 @@ jobs:
 
   # Publish validated container images to Amazon ECR
   ecr-publish:
-    name: Publish image to ECR
+    name: "Publish Validated Image to ECR"
     needs: container-security
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -288,7 +288,7 @@ jobs:
           echo "- Publishing successful" >> "$GITHUB_STEP_SUMMARY"
     # Update GitOps configuration after successful image publishing
   gitops-update:
-    name: Update GitOps image
+    name: "Create GitOps Image Update PR"
     needs: ecr-publish
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04

@@ -1,4 +1,4 @@
-name: Terraform CI/CD
+name: "CI | Terraform Validation & Security"
 
 on:
   pull_request:
@@ -19,7 +19,7 @@ env:
 jobs:
   # Validate each Terraform deployment layer
   terraform-checks:
-    name: Terraform checks (${{ matrix.layer }})
+    name: "Format, Validate & Checkov Scan (${{ matrix.layer }})"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
 
@@ -84,7 +84,7 @@ jobs:
 
   # Generate an advisory infrastructure plan from main
   terraform-plan:
-    name: Terraform infrastructure plan
+    name: "Generate AWS Infrastructure Plan"
     needs: terraform-checks
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
@@ -168,25 +168,3 @@ jobs:
               exit 1
               ;;
           esac
-
-  # Validate manual deployment approval
-  deployment-approval:
-    name: Deployment approval test
-    needs: terraform-plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-
-    permissions: {}
-
-    environment: terraform-apply
-
-    concurrency:
-      group: terraform-deployment-approval
-      cancel-in-progress: false
-
-    steps:
-      - name: Confirm deployment approval
-        run: |
-          echo "Deployment approval successful."
-          echo "No AWS resources were provisioned."
