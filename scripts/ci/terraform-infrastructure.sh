@@ -17,22 +17,43 @@ trap 'rm -rf -- "$WORK_DIR"' EXIT
 VAR_FILE="$WORK_DIR/infrastructure.tfvars"
 PLAN_FILE="$WORK_DIR/infrastructure.tfplan"
 PLAN_JSON="$WORK_DIR/plan.json"
-PLAN_LOG="$WORK_DIR/plan.log"
-APPLY_LOG="$WORK_DIR/apply.log"
 ACTIONS_FILE="$WORK_DIR/actions.json"
 
 test -n "$TF_INFRASTRUCTURE_TFVARS"
 printf '%s\n' "$TF_INFRASTRUCTURE_TFVARS" > "$VAR_FILE"
 
-# Report errors without exposing complete logs
-report_failure() {
-  echo "::error::Terraform $1 failed."
+# Display Terraform progress and diagnostic summaries
+run_terraform() {
+  local operation="$1"
+  shift
 
-  grep -Eo \
-    'not authorized to perform: [[:alnum:]]+:[[:alnum:]]+|[[:alnum:]]*(AccessDenied|UnauthorizedOperation)[[:alnum:]]*' \
-    "$2" | sort -u || true
+  if ! terraform -chdir=terraform/infrastructure \
+    "$operation" -json "$@" \
+    2>"$WORK_DIR/$operation.stderr" |
+    jq --unbuffered -r '
+      if .type == "apply_start" then
+        "\(.hook.resource.addr): \(.hook.action) started"
 
-  exit 1
+      elif .type == "apply_progress" then
+        "\(.hook.resource.addr): \(.hook.action) in progress (\(.hook.elapsed_seconds)s)"
+
+      elif .type == "apply_complete" then
+        "\(.hook.resource.addr): \(.hook.action) completed (\(.hook.elapsed_seconds)s)"
+
+      elif .type == "apply_errored" then
+        "\(.hook.resource.addr): \(.hook.action) failed"
+
+      elif .type == "diagnostic" then
+        "Terraform \(.diagnostic.severity): \(.diagnostic.summary | gsub("[\r\n]"; " "))"
+
+      else
+        empty
+      end
+    '; then
+
+    echo "::error::Terraform $operation failed."
+    exit 1
+  fi
 }
 
 # Initialise the remote backend
@@ -42,12 +63,10 @@ terraform -chdir=terraform/infrastructure init \
   -backend-config="region=$AWS_REGION"
 
 # Generate a saved infrastructure plan
-terraform -chdir=terraform/infrastructure plan \
+run_terraform plan \
   -var-file="$VAR_FILE" \
   -lock-timeout=120s \
-  -no-color \
-  -out="$PLAN_FILE" > "$PLAN_LOG" 2>&1 ||
-  report_failure plan "$PLAN_LOG"
+  -out="$PLAN_FILE"
 
 terraform -chdir=terraform/infrastructure show \
   -json "$PLAN_FILE" > "$PLAN_JSON"
@@ -66,7 +85,15 @@ jq -cS '
 if ! jq -e '
   all(.[]; .actions == ["create"] or .actions == ["update"])
 ' "$ACTIONS_FILE" > /dev/null; then
+
   echo "::error::Deployment contains prohibited resource actions."
+
+  jq -r '
+    .[]
+    | select(.actions != ["create"] and .actions != ["update"])
+    | "\(.address): \(.actions | join(", "))"
+  ' "$ACTIONS_FILE"
+
   exit 1
 fi
 
@@ -85,18 +112,16 @@ if [[ "$MODE" == "preview" ]]; then
   exit 0
 fi
 
-# Reject unexpected changes after approval
+# Reject unexpected resource actions after approval
 if [[ "$FINGERPRINT" != "${EXPECTED_PLAN_FINGERPRINT:-}" ]]; then
   echo "::error::Resource actions changed after approval."
   exit 1
 fi
 
 # Apply the newly generated and verified plan
-terraform -chdir=terraform/infrastructure apply \
+run_terraform apply \
   -lock-timeout=120s \
-  -no-color \
-  "$PLAN_FILE" > "$APPLY_LOG" 2>&1 ||
-  report_failure apply "$APPLY_LOG"
+  "$PLAN_FILE"
 
 echo "Infrastructure deployment successful." |
   tee -a "$GITHUB_STEP_SUMMARY"
