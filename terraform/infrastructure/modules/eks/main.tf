@@ -17,9 +17,27 @@ module "eks" {
   endpoint_private_access      = true
   endpoint_public_access_cidrs = var.config.public_access_cidrs
 
-  # Manage cluster access through the EKS API
+  # Manage cluster access through explicit EKS access entries
   authentication_mode                      = "API"
-  enable_cluster_creator_admin_permissions = true
+  enable_cluster_creator_admin_permissions = false
+
+  # Grant administrator access to the designated operator
+  access_entries = {
+    operator = {
+      principal_arn = var.config.admin_principal_arn
+      type          = "STANDARD"
+
+      policy_associations = {
+        cluster_admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  }
 
   # Use AWS-owned encryption instead of a customer-managed key
   create_kms_key    = false
@@ -55,6 +73,7 @@ module "eks" {
   eks_managed_node_groups = {
     general = {
       name = "${var.name_prefix}-general"
+
       # Configure a concise worker IAM role name
       iam_role_name            = "${var.name_prefix}-node"
       iam_role_use_name_prefix = false

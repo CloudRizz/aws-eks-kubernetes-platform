@@ -57,3 +57,8 @@ output "ecr_repository_arn" {
   description = "ARN used to scope CI/CD permissions"
   value       = module.ecr.repository_arn
 }
+
+output "platform_repository_url" {
+  description = "ECR repository URL for platform component images"
+  value       = module.ecr.platform_repository_url
+}

@@ -15,3 +15,8 @@ output "repository_arn" {
   description = "ARN of the application ECR repository"
   value       = aws_ecr_repository.app.arn
 }
+
+output "platform_repository_url" {
+  description = "Platform ECR repository URL"
+  value       = aws_ecr_repository.platform.repository_url
+}

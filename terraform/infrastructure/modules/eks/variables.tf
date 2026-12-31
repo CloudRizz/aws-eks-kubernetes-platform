@@ -28,6 +28,7 @@ variable "config" {
     desired_size        = number
     disk_size           = number
     public_access_cidrs = list(string)
+    admin_principal_arn = string
   })
 
   validation {

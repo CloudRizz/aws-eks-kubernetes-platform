@@ -1,8 +1,14 @@
+# Retrieve the pre-provisioned flow logs role
+data "aws_iam_role" "vpc_flow_logs" {
+  name = "${local.name_prefix}-vpc-flow-logs"
+}
+
 # Provision the networking infrastructure
 module "vpc" {
-  source      = "./modules/vpc"
-  name_prefix = local.name_prefix
-  config      = var.vpc_config
+  source            = "./modules/vpc"
+  name_prefix       = local.name_prefix
+  config            = var.vpc_config
+  flow_log_role_arn = data.aws_iam_role.vpc_flow_logs.arn
 }
 
 # Provision workload IAM roles and permissions

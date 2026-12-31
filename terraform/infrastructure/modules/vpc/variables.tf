@@ -33,3 +33,9 @@ variable "config" {
     error_message = "The VPC CIDR must be a valid IPv4 /16 network."
   }
 }
+
+# Receive the pre-provisioned flow logs role ARN
+variable "flow_log_role_arn" {
+  description = "IAM role ARN used to publish VPC flow logs"
+  type        = string
+}

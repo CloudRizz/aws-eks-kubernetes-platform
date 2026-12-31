@@ -21,4 +21,5 @@ eks_config = {
   desired_size        = 2
   disk_size           = 30
   public_access_cidrs = ["YOUR_PUBLIC_IP/32"]
+  admin_principal_arn = "arn:aws:iam::123456789012:role/your-eks-admin-role"
 }

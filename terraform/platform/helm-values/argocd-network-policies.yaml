@@ -1,0 +1,56 @@
+# Disable globally generated network policies
+global:
+  networkPolicy:
+    create: false
+    defaultDenyIngress: false
+
+# Retain component-specific network policies
+controller:
+  networkPolicy:
+    create: true
+
+repoServer:
+  networkPolicy:
+    create: true
+
+redis:
+  networkPolicy:
+    create: true
+
+# Disable the permissive server policy
+server:
+  networkPolicy:
+    create: false
+
+extraObjects:
+  # Deny incoming traffic by default
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: argocd-default-deny
+      namespace: argocd
+    spec:
+      podSelector: {}
+      policyTypes:
+        - Ingress
+
+  # Permit API access from the security proxy only
+  - apiVersion: networking.k8s.io/v1
+    kind: NetworkPolicy
+    metadata:
+      name: argocd-server-restricted
+      namespace: argocd
+    spec:
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: argocd-server
+      policyTypes:
+        - Ingress
+      ingress:
+        - from:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: argocd-security-proxy
+          ports:
+            - protocol: TCP
+              port: 8080

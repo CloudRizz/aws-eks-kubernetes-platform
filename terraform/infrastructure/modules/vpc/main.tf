@@ -44,6 +44,8 @@ module "vpc" {
   enable_flow_log                                 = true
   flow_log_traffic_type                           = "REJECT"
   create_flow_log_cloudwatch_log_group            = true
-  create_flow_log_cloudwatch_iam_role             = true
+  create_flow_log_cloudwatch_iam_role             = false
+  flow_log_cloudwatch_iam_role_arn                = var.flow_log_role_arn
+  flow_log_cloudwatch_log_group_name_prefix       = "/aws/vpc-flow-log/${var.name_prefix}-"
   flow_log_cloudwatch_log_group_retention_in_days = 7
 }

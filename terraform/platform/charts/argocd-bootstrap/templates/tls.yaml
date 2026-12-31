@@ -1,0 +1,73 @@
+# Bootstrap a private certificate authority
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: argocd-selfsigned
+  namespace: cert-manager
+spec:
+  selfSigned: {}
+
+---
+# Store the CA signing key outside the Argo CD namespace
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-lab-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: argocd-lab-ca
+  secretName: argocd-lab-ca
+  duration: 8760h
+  privateKey:
+    rotationPolicy: Never
+  issuerRef:
+    name: argocd-selfsigned
+    kind: Issuer
+
+---
+# Issue internal certificates using the private CA
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: argocd-ca
+spec:
+  ca:
+    secretName: argocd-lab-ca
+
+---
+# Argo CD server certificate
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-server-tls
+  namespace: argocd
+spec:
+  secretName: argocd-server-tls
+  duration: 168h
+  renewBefore: 24h
+  dnsNames:
+    - argocd-server
+    - argocd-server.argocd.svc
+  issuerRef:
+    name: argocd-ca
+    kind: ClusterIssuer
+
+---
+# Security proxy certificate for localhost access
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-proxy-tls
+  namespace: argocd
+spec:
+  secretName: argocd-proxy-tls
+  duration: 168h
+  renewBefore: 24h
+  dnsNames:
+    - localhost
+  ipAddresses:
+    - 127.0.0.1
+  issuerRef:
+    name: argocd-ca
+    kind: ClusterIssuer

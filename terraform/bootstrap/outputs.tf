@@ -75,3 +75,9 @@ output "github_ecr_publish_role_arn" {
   description = "IAM role assumed by GitHub Actions for ECR publishing"
   value       = aws_iam_role.github_ecr_publish.arn
 }
+
+# GitHub Terraform deployment role ARN
+output "github_terraform_apply_role_arn" {
+  description = "IAM role assumed by GitHub Actions for infrastructure deployment"
+  value       = aws_iam_role.github_terraform_apply.arn
+}

@@ -1,0 +1,48 @@
+# Restrict application deployment scope
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: eks-platform
+  namespace: argocd
+spec:
+  description: EKS application deployment project
+
+  sourceRepos:
+    - https://github.com/CloudRizz/aws-eks-kubernetes-platform.git
+
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: eks-app
+
+  clusterResourceWhitelist: []
+
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service
+---
+# Reconcile the application from Git
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: eks-app
+  namespace: argocd
+spec:
+  project: eks-platform
+
+  source:
+    repoURL: https://github.com/CloudRizz/aws-eks-kubernetes-platform.git
+    targetRevision: main
+    path: gitops/apps/eks-app/overlays/dev
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: eks-app
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+      allowEmpty: false
