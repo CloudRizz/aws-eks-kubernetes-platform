@@ -5,3 +5,4 @@ owner        = "CloudRizz"
 
 parent_domain = "example.com"
 subdomain     = "labs.example.com"
+eks_operator_principal_arn = "arn:aws:iam::ACCOUNT_ID:user/YOUR_IAM_USER"

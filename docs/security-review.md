@@ -248,6 +248,29 @@ Live deployment, reconciliation and rollback are deferred to EKS-09.
 | Container smoke test failed | Added bounded retries and diagnostic logging. |
 | Zizmor workflow findings | Restricted permissions, secrets and OIDC trust. |
 
+## EKS-09: Argo CD Security
+
+Initial Checkov findings were reduced from 69 to 14 (79.7%).
+
+| Check | Findings | Exception justification |
+|---|---:|---|
+| CKV_K8S_40 | 6 | Vendor UID 999 retained with non-root enforcement. |
+| CKV_K8S_35 | 4 | Redis authentication uses Kubernetes Secret references. |
+| CKV_K8S_38 | 3 | Service account tokens required for Kubernetes API operations. |
+| CKV_K8S_8 | 1 | Upstream intentionally disables controller liveness checks to avoid unnecessary restarts. |
+
+Additional controls:
+
+- Digest-pinned container images.
+- Namespace-scoped workload RBAC.
+- Restricted AppProject configuration.
+- Default-deny ingress network policies.
+- Disabled anonymous access and container exec.
+- Internal-only Argo CD service.
+
+No Checkov findings were suppressed. Residual risks and runtime
+behaviour remain subject to deployment validation.
+
 ## Teardown and Cost Management
 
 - Removed application Ingress while ExternalDNS was running.

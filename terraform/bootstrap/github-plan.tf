@@ -56,6 +56,9 @@ data "aws_iam_policy_document" "github_plan" {
       "ec2:DescribeLaunchTemplates",
       "ec2:DescribeLaunchTemplateVersions",
       "ec2:DescribeFlowLogs",
+      "ec2:DescribeNetworkAcls",
+      "ec2:DescribeVpcEndpoints",
+      "ec2:DescribeInstanceTypeOfferings",
       "ec2:DescribeNetworkInterfaces",
       "ec2:DescribeTags",
       "eks:DescribeCluster",
@@ -115,7 +118,7 @@ data "aws_iam_policy_document" "github_plan" {
     ]
   }
 
-  # Read the application repository configuration
+  # Read the application and platform image repositories
   statement {
     sid = "ReadECRRepository"
 
@@ -125,7 +128,8 @@ data "aws_iam_policy_document" "github_plan" {
     ]
 
     resources = [
-      "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}-${var.environment}-app"
+      "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}-${var.environment}-app",
+      "arn:aws:ecr:${var.aws_region}:${data.aws_caller_identity.current.account_id}:repository/${var.project_name}-${var.environment}-platform-images"
     ]
   }
 

@@ -137,3 +137,39 @@ resource "helm_release" "cluster_issuers" {
 
   depends_on = [helm_release.cert_manager]
 }
+
+# Deploy Argo CD
+resource "helm_release" "argocd" {
+  name             = "argocd"
+  repository       = "https://argoproj.github.io/argo-helm"
+  chart            = "argo-cd"
+  version          = "10.20.15"
+  namespace        = "argocd"
+  create_namespace = true
+
+  values = [
+    file("${path.module}/helm-values/argocd.yaml"),
+    file("${path.module}/helm-values/argocd-security-exceptions.yaml"),
+    file("${path.module}/helm-values/argocd-network-policies.yaml")
+  ]
+
+  wait    = true
+  atomic  = true
+  timeout = 600
+}
+
+# Configure GitOps application deployment
+resource "helm_release" "argocd_bootstrap" {
+  name      = "argocd-bootstrap"
+  chart     = "${path.module}/charts/argocd-bootstrap"
+  namespace = helm_release.argocd.namespace
+
+  wait    = true
+  atomic  = true
+  timeout = 300
+
+  depends_on = [
+    helm_release.argocd,
+    helm_release.cert_manager
+  ]
+}

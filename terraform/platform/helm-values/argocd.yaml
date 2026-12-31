@@ -1,0 +1,145 @@
+# Pin the Argo CD image
+global:
+  image:
+    repository: quay.io/argoproj/argocd
+    tag: "v3.6.7@sha256:a7a33ec4006a976e962585ba7333777e5c065ba92e7860b4d5f8a91f6e826910"
+    imagePullPolicy: Always
+
+  logging:
+    format: json
+    level: info
+
+  networkPolicy:
+    create: true
+    defaultDenyIngress: true
+
+# Disable unused components
+dex:
+  enabled: false
+
+applicationSet:
+  replicas: 0
+  allowAnyNamespace: false
+  automountServiceAccountToken: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  readinessProbe:
+    enabled: true
+  livenessProbe:
+    enabled: true
+
+notifications:
+  enabled: false
+
+redis-ha:
+  enabled: false
+
+# Configure the application controller
+controller:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+  clusterRoleRules:
+    enabled: true
+    rules:
+      - apiGroups: [""]
+        resources: ["namespaces"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["authorization.k8s.io"]
+        resources: ["selfsubjectaccessreviews"]
+        verbs: ["create"]
+
+# Restrict access to the Argo CD server
+server:
+  replicas: 1
+  service:
+    type: ClusterIP
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  clusterRoleRules:
+    enabled: true
+    rules:
+      - apiGroups: [""]
+        resources: ["namespaces"]
+        verbs: ["get", "list", "watch"]
+
+# Configure repository processing
+repoServer:
+  replicas: 1
+  automountServiceAccountToken: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+# Pin and harden Redis
+redis:
+  enabled: true
+  image:
+    repository: 241533134898.dkr.ecr.eu-west-2.amazonaws.com/eks-platform-dev-platform-images
+    tag: "redis-8.6.10-patched-20261230T151054Z@sha256:c4831b2dc4b7dce459260bf73f5c8970061330c36cfcf12368aad535dbfc1d51"
+    imagePullPolicy: Always
+  automountServiceAccountToken: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  readinessProbe:
+    enabled: true
+  livenessProbe:
+    enabled: true
+
+# Configure Redis secret initialisation
+redisSecretInit:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+# Enforce authentication and RBAC
+configs:
+  cm:
+    users.anonymous.enabled: "false"
+    exec.enabled: "false"
+    resource.respectRBAC: "strict"
+
+  params:
+    server.insecure: false
+
+  rbac:
+    policy.default: role:authenticated
+
+  clusterCredentials:
+    in-cluster:
+      server: https://kubernetes.default.svc
+      namespaces: eks-app
+      clusterResources: false
+      config: {}

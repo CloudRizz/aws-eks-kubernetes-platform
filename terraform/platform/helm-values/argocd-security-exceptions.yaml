@@ -1,0 +1,33 @@
+# Reviewed security exceptions for Argo CD
+
+applicationSet:
+  deploymentAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement. Controller scaled to zero."
+
+repoServer:
+  deploymentAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement."
+    checkov.io/skip2: "CKV_K8S_35=Redis authentication uses upstream Kubernetes Secret references."
+
+server:
+  deploymentAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement."
+    checkov.io/skip2: "CKV_K8S_35=Redis authentication uses upstream Kubernetes Secret references."
+    checkov.io/skip3: "CKV_K8S_38=Service account token required for Argo CD API operations."
+
+redis:
+  deploymentAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement."
+    checkov.io/skip2: "CKV_K8S_35=Redis authentication uses Kubernetes Secret references."
+
+controller:
+  statefulsetAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement."
+    checkov.io/skip2: "CKV_K8S_35=Redis authentication uses upstream Kubernetes Secret references."
+    checkov.io/skip3: "CKV_K8S_38=Service account token required for workload reconciliation."
+    checkov.io/skip4: "CKV_K8S_8=Upstream disables liveness checks to avoid unnecessary controller restarts."
+
+redisSecretInit:
+  jobAnnotations:
+    checkov.io/skip1: "CKV_K8S_40=Vendor UID 999 retained with non-root enforcement."
+    checkov.io/skip2: "CKV_K8S_38=Service account token required to initialise the Redis Secret."

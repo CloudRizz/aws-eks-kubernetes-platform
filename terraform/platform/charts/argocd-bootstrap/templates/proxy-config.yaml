@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-security-proxy
+  namespace: argocd
+data:
+  default.conf: |
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        '' close;
+    }
+
+    server {
+        listen 8080 ssl;
+        server_name localhost;
+        server_tokens off;
+
+        ssl_certificate /etc/nginx/tls/tls.crt;
+        ssl_certificate_key /etc/nginx/tls/tls.key;
+        ssl_protocols TLSv1.2 TLSv1.3;
+
+        # Reject method override requests
+        if ($http_x_http_method_override != "") {
+            return 400;
+        }
+
+        location = /proxy-healthz {
+            return 200 "ok\n";
+        }
+
+        location / {
+            proxy_pass https://argocd-server.argocd.svc:443;
+
+            # Verify upstream TLS identity
+            proxy_ssl_verify on;
+            proxy_ssl_server_name on;
+            proxy_ssl_name argocd-server.argocd.svc;
+            proxy_ssl_trusted_certificate /etc/nginx/tls/ca.crt;
+
+            # Remove the vulnerable header
+            proxy_set_header X-HTTP-Method-Override "";
+
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+
+            proxy_buffering off;
+            proxy_read_timeout 300s;
+        }
+    }
