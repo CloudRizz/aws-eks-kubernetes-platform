@@ -1,4 +1,4 @@
-name: Deploy Infrastructure
+name: "CD | AWS Infrastructure Provisioning"
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ env:
 jobs:
   # Validate infrastructure configuration
   validate:
-    name: Validate infrastructure
+    name: "Validate & Security Scan Terraform"
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -60,7 +60,7 @@ jobs:
 
   # Preview infrastructure changes
   preview:
-    name: Preview infrastructure changes
+    name: "Preview Terraform Deployment Plan"
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -102,7 +102,7 @@ jobs:
 
   # Provision infrastructure after approval
   deploy:
-    name: Deploy infrastructure
+    name: "Approval-Gated Terraform Apply"
     needs: preview
     runs-on: ubuntu-24.04
     timeout-minutes: 55
